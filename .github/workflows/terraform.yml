@@ -1,4 +1,4 @@
-name: 'Deploy Phase 4 AWS Infrastructure'
+name: 'Deploy 3-Tier AWS Infrastructure (DevSecOps)'
 
 on:
   push:
@@ -12,30 +12,30 @@ on:
       - main
 
 permissions:
-  id-token: write
+  id-token: write   # Required for passwordless OIDC authentication with AWS
   contents: read
 
 jobs:
   terraform:
-    name: 'Terraform Plan & Apply'
+    name: 'Format, Security Scan, Plan & Apply'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Configure AWS Credentials
+      - name: Configure AWS Credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-east-1
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: 1.10.0
+          terraform_version: 1.10.5
 
+      # Step 1: Format & Validate
       - name: Terraform Format Check
         run: terraform fmt -check
 
@@ -45,6 +45,13 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
+      # Step 2: DevSecOps Security Scan
+      - name: Run tfsec Security Scan
+        uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          soft_fail: false # Change to true if you want warnings without blocking apply
+
+      # Step 3: Plan & Apply
       - name: Terraform Plan
         run: terraform plan -no-color
 
