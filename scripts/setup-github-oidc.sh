@@ -29,6 +29,11 @@ fi
 
 TRUST_FILE="$(mktemp)"
 trap 'rm -f "$TRUST_FILE"' EXIT
+if command -v cygpath >/dev/null 2>&1; then
+  TRUST_FILE_ARGUMENT="file://$(cygpath -w "$TRUST_FILE")"
+else
+  TRUST_FILE_ARGUMENT="file://$TRUST_FILE"
+fi
 
 cat >"$TRUST_FILE" <<EOF
 {
@@ -59,11 +64,11 @@ EOF
 if aws iam get-role --role-name "$ROLE_NAME" >/dev/null 2>&1; then
   aws iam update-assume-role-policy \
     --role-name "$ROLE_NAME" \
-    --policy-document "file://$TRUST_FILE"
+    --policy-document "$TRUST_FILE_ARGUMENT"
 else
   aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document "file://$TRUST_FILE" \
+    --assume-role-policy-document "$TRUST_FILE_ARGUMENT" \
     --description "Role assumed by GitHub Actions for Terraform"
 fi
 
